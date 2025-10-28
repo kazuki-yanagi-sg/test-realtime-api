@@ -281,6 +281,29 @@ describe('Realtime WebSocket server', () => {
     }
   });
 
+  it('サーバーのconversation.interruptedイベントで割り込み通知を送る', async () => {
+    const ws = await setupClient();
+    try {
+      const handlers = eventHandlers['conversation.interrupted'];
+      expect(handlers?.length).toBeGreaterThan(0);
+
+      const [serverSideWs] = Array.from(wss.clients);
+      expect(serverSideWs).toBeDefined();
+      const sendSpy = jest.spyOn(serverSideWs, 'send');
+
+      handlers[0]();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(sendSpy).toHaveBeenCalledWith(
+        expect.stringContaining('"assistant_interrupted"')
+      );
+
+      sendSpy.mockRestore();
+    } finally {
+      await closeWebSocket(ws);
+    }
+  });
+
   it('サーバーVAD有効時はaudio_endでcreateResponseを呼ばない', async () => {
     const ws = await setupClient();
     try {

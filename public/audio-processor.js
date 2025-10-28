@@ -1,8 +1,10 @@
-const SILENCE_THRESHOLD = 0.002;
+const SILENCE_THRESHOLD = 0.008;
+const MIN_SPEECH_FRAMES = 6;
 
 class AudioProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
+    this.speechFrameCount = 0;
   }
 
   process(inputs, _outputs, _parameters) {
@@ -25,6 +27,12 @@ class AudioProcessor extends AudioWorkletProcessor {
     const rms = Math.sqrt(sumSquares / channelData.length);
 
     if (rms < SILENCE_THRESHOLD) {
+      this.speechFrameCount = 0;
+      return true;
+    }
+
+    this.speechFrameCount += 1;
+    if (this.speechFrameCount < MIN_SPEECH_FRAMES) {
       return true;
     }
 
