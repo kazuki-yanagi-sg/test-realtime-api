@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Realtime API 検証</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>OpenAI Realtime API 検証UI</h1>
+
+        <div class="status-panel">
+            <div class="status-item">
+                <span class="status-label">接続状態:</span>
+                <span id="connectionStatus" class="status-value">未接続</span>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button id="connectBtn" class="btn btn-primary">接続</button>
+            <button id="disconnectBtn" class="btn btn-secondary" disabled>切断</button>
+        </div>
+
+        <div class="audio-controls">
+            <button id="startRecordBtn" class="btn btn-record" disabled>会話開始</button>
+            <button id="stopRecordBtn" class="btn btn-stop" disabled>会話停止</button>
+        </div>
+
+        <div class="log-panel">
+            <h2>ログ</h2>
+            <div id="logContainer"></div>
+        </div>
+    </div>
+
+    <script type="module" src="app.js"></script>
+</body>
+</html>
