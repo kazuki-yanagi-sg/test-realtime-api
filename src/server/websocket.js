@@ -12,8 +12,10 @@ export function createWebSocketServer(httpServer) {
     });
 
     let isConnected = false;
-    const itemAggregates = new Map();
-    const emittedItems = new Set();
+    const conversationState = {
+      itemAggregates: new Map(),
+      emittedItems: new Set(),
+    };
 
     ws.on("message", async (message) => {
       try {
@@ -21,15 +23,15 @@ export function createWebSocketServer(httpServer) {
 
         switch (data.type) {
           case "connect":
-            await handleConnect(openaiClient, ws, { itemAggregates, emittedItems });
+            await handleConnect(openaiClient, ws, conversationState);
             isConnected = true;
             break;
 
           case "disconnect":
             handleDisconnect(openaiClient, ws);
             isConnected = false;
-            itemAggregates.clear();
-            emittedItems.clear();
+            conversationState.itemAggregates.clear();
+            conversationState.emittedItems.clear();
             break;
 
           case "send_text":
@@ -86,8 +88,8 @@ export function createWebSocketServer(httpServer) {
       if (isConnected) {
         openaiClient.disconnect();
       }
-      itemAggregates.clear();
-      emittedItems.clear();
+      conversationState.itemAggregates.clear();
+      conversationState.emittedItems.clear();
     });
 
     ws.on("error", (error) => {
@@ -105,7 +107,7 @@ async function handleConnect(openaiClient, ws, state) {
     openaiClient.updateSession({
       turn_detection: {
         type: "server_vad",
-        threshold: 0.5,
+        threshold: 0.7,
         prefix_padding_ms: 300,
         silence_duration_ms: 500,
         create_response: true,
@@ -119,6 +121,14 @@ async function handleConnect(openaiClient, ws, state) {
 
     openaiClient.on("conversation.updated", (event) => {
       accumulateAndEmitResponses(event, ws, state);
+    });
+
+    openaiClient.on("conversation.interrupted", () => {
+      ws.send(
+        JSON.stringify({
+          type: "assistant_interrupted",
+        })
+      );
     });
 
     openaiClient.on("error", (error) => {
@@ -314,6 +324,10 @@ function accumulateAndEmitResponses(event, ws, state) {
 
   emittedItems.add(itemId);
   itemAggregates.delete(itemId);
+
+  if (aggregate.role === "assistant") {
+    // no-op: rely on server interruption handling
+  }
 }
 
 function convertInt16ArrayToBuffer(int16Array) {

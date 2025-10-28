@@ -6,6 +6,7 @@ class RealtimeAPIClient {
     this.audioWorkletNode = null;
     this.isRecording = false;
     this.sentAudioChunks = 0;
+    this.currentAudioSource = null;
     this.setupUI();
   }
 
@@ -113,6 +114,7 @@ class RealtimeAPIClient {
 
       case 'conversation_entry':
         if (data.role === 'user') {
+          this.stopAudioPlayback();
           this.addLog(`あなた: ${data.text}`, 'info');
         } else if (data.role === 'assistant') {
           this.addLog(`AI: ${data.text}`, 'success');
@@ -126,6 +128,11 @@ class RealtimeAPIClient {
         this.addLog('音声応答を受信しました', 'success');
         break;
 
+      case 'assistant_interrupted':
+        this.stopAudioPlayback();
+        this.addLog('AIの応答を中断しました', 'warning');
+        break;
+
       case 'error':
         this.addLog(`エラー: ${data.message}`, 'error');
         break;
@@ -135,8 +142,21 @@ class RealtimeAPIClient {
     }
   }
 
+  stopAudioPlayback() {
+    if (this.currentAudioSource) {
+      try {
+        this.currentAudioSource.stop();
+      } catch (error) {
+        console.warn('Failed to stop audio playback:', error);
+      }
+      this.currentAudioSource.disconnect?.();
+      this.currentAudioSource = null;
+    }
+  }
+
   async startRecording() {
     try {
+      this.stopAudioPlayback();
       this.addLog('マイクへのアクセスを要求中...', 'info');
       this.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       this.addLog('マイクへのアクセスが許可されました', 'success');
@@ -187,6 +207,7 @@ class RealtimeAPIClient {
   }
 
   stopRecording() {
+    this.stopAudioPlayback();
     if (this.audioWorkletNode) {
       this.audioWorkletNode.disconnect();
       this.audioWorkletNode = null;
@@ -237,6 +258,8 @@ class RealtimeAPIClient {
         this.audioContext = new AudioContext({ sampleRate: 24000 });
       }
 
+      this.stopAudioPlayback();
+
       const uint8Array = new Uint8Array(audioData);
       const int16Array = new Int16Array(uint8Array.buffer);
       const float32Array = new Float32Array(int16Array.length);
@@ -251,6 +274,12 @@ class RealtimeAPIClient {
       const source = this.audioContext.createBufferSource();
       source.buffer = audioBuffer;
       source.connect(this.audioContext.destination);
+      source.onended = () => {
+        if (this.currentAudioSource === source) {
+          this.currentAudioSource = null;
+        }
+      };
+      this.currentAudioSource = source;
       source.start();
     } catch (error) {
       this.addLog(`音声再生エラー: ${error.message}`, 'error');
